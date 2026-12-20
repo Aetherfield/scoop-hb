@@ -1,0 +1,45 @@
+name: test
+
+# Installs hb from this bucket on Windows and removes it again.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - name: install Scoop
+        run: |
+          Invoke-RestMethod https://get.scoop.sh -OutFile install-scoop.ps1
+          ./install-scoop.ps1 -RunAsAdmin
+          "$HOME\scoop\shims" | Out-File $env:GITHUB_PATH -Append -Encoding utf8
+      - name: install hb
+        run: |
+          git config --global --add safe.directory '*'
+          scoop bucket add hb "file:///$($env:GITHUB_WORKSPACE -replace '\\','/')"
+          scoop install hb/hb
+      - name: it is the version the manifest says
+        run: |
+          $want = (Get-Content bucket/hb.json -Raw | ConvertFrom-Json).version
+          $got = hb --version
+          $got
+          if ($got -notlike "hb version $want+*") { throw "want $want" }
+          $dir = scoop prefix hb
+          foreach ($f in 'install.json', 'manifest.json') {
+            if (-not (Test-Path "$dir\$f")) { throw "no $f beside hb: its upgrade hint relies on it" }
+          }
+      - name: remove hb
+        run: |
+          scoop uninstall hb
+          if (Get-Command hb -ErrorAction SilentlyContinue) { throw 'hb is still there' }
