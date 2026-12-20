@@ -36,7 +36,7 @@ jobs:
           $got
           if ($got -notlike "hb version $want+*") { throw "want $want" }
           $dir = scoop prefix hb
-          foreach ($f in 'install.json', 'manifest.json') {
+          foreach ($f in 'scoop-install.json', 'scoop-manifest.json') {
             if (-not (Test-Path "$dir\$f")) { throw "no $f beside hb: its upgrade hint relies on it" }
           }
       - name: remove hb
